@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const { error } = await new Resend(apiKey).emails.send({
-      from: "ReucStack Contact Form <onboarding@resend.dev>",
+      from: "ReucStack Contact Form <website@reucstack.com>",
       to: ["info@reucstack.com"],
       replyTo: fields.email,
       subject: `Interview enquiry from ${fields.name.replace(/[\r\n]+/g, " ")}`,
