@@ -1,56 +1,13 @@
-import { MetadataRoute } from 'next'
-import { blogPosts } from '@/lib/blog-data'
+import type { MetadataRoute } from "next";
+import { blogPosts } from "@/lib/blog-data";
+import { site } from "@/lib/site";
+
+// Change this when page content changes. A date that moves on every build teaches crawlers to ignore it.
+const pagesUpdated = "2026-12-26";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://reucstack.com'
-  
-  // Static pages
-  const staticPages = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'monthly' as const,
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/about`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly' as const,
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/services`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly' as const,
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/pricing`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly' as const,
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/contact`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly' as const,
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/blog`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly' as const,
-      priority: 0.9,
-    },
-  ]
-
-  // Blog posts
-  const blogPages = blogPosts.map((post) => ({
-    url: `${baseUrl}/blog/${post.slug}`,
-    lastModified: new Date(),
-    changeFrequency: 'monthly' as const,
-    priority: 0.7,
-  }))
-
-  return [...staticPages, ...blogPages]
+  return [
+    ...["", "/services", "/pricing", "/about", "/blog", "/contact"].map((p) => ({ url: `${site.url}${p}`, lastModified: pagesUpdated })),
+    ...blogPosts.map((p) => ({ url: `${site.url}/blog/${p.slug}`, lastModified: p.updated })),
+  ];
 }

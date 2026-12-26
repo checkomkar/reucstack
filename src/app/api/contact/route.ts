@@ -1,70 +1,60 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { Resend } from 'resend';
+import { NextRequest, NextResponse } from "next/server";
+import { Resend } from "resend";
 
-const resend = new Resend('re_QWPJiPwK_KPYhkhuqDhpUBppedxFQY4U9');
+const limits = { name: 100, email: 200, company: 150, message: 5000 } as const;
+type Field = keyof typeof limits;
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export async function POST(request: NextRequest) {
+  let body: Record<string, unknown> | null;
   try {
-    const { name, email, company, message } = await request.json();
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
 
-    // Validate required fields
-    if (!name || !email || !company || !message) {
-      return NextResponse.json(
-        { error: 'All fields are required' },
-        { status: 400 }
-      );
+  // Hidden field that people never see. Bots fill it in.
+  if (body?.website) return NextResponse.json({ message: "Email sent successfully" });
+
+  const fields = {} as Record<Field, string>;
+  for (const key of Object.keys(limits) as Field[]) {
+    const value = body?.[key];
+    if (typeof value !== "string" || !value.trim() || value.length > limits[key]) {
+      return NextResponse.json({ error: `Check the ${key} field` }, { status: 400 });
     }
+    fields[key] = value.trim();
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) {
+    return NextResponse.json({ error: "Check the email field" }, { status: 400 });
+  }
 
-    // Send email using Resend
-    const { data, error } = await resend.emails.send({
-      from: 'ReucStack Contact Form <onboarding@resend.dev>',
-      to: ['info@reucstack.com'],
-      subject: `New Contact Form Submission from ${name}`,
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.error("RESEND_API_KEY is not set");
+    return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
+  }
+
+  try {
+    const { error } = await new Resend(apiKey).emails.send({
+      from: "ReucStack Contact Form <onboarding@resend.dev>",
+      to: ["info@reucstack.com"],
+      replyTo: fields.email,
+      subject: `Interview enquiry from ${fields.name.replace(/[\r\n]+/g, " ")}`,
       html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: #1e293b; border-bottom: 2px solid #1e293b; padding-bottom: 10px;">
-            New Contact Form Submission
-          </h2>
-          
-          <div style="background-color: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <h3 style="color: #374151; margin-top: 0;">Contact Details</h3>
-            <p><strong>Name:</strong> ${name}</p>
-            <p><strong>Email:</strong> ${email}</p>
-            <p><strong>Company:</strong> ${company}</p>
-          </div>
-          
-          <div style="background-color: #ffffff; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
-            <h3 style="color: #374151; margin-top: 0;">Message</h3>
-            <p style="line-height: 1.6; color: #4b5563;">${message.replace(/\n/g, '<br>')}</p>
-          </div>
-          
-          <div style="margin-top: 20px; padding: 15px; background-color: #f0f9ff; border-left: 4px solid #0ea5e9; border-radius: 4px;">
-            <p style="margin: 0; color: #0c4a6e; font-size: 14px;">
-              <strong>Reply to:</strong> <a href="mailto:${email}" style="color: #0ea5e9;">${email}</a>
-            </p>
-          </div>
-        </div>
-      `,
+        <div style="font-family: Arial, sans-serif; max-width: 600px; color: #0d2342;">
+          <h2>New enquiry</h2>
+          <p><strong>Name:</strong> ${escapeHtml(fields.name)}</p>
+          <p><strong>Email:</strong> ${escapeHtml(fields.email)}</p>
+          <p><strong>Company:</strong> ${escapeHtml(fields.company)}</p>
+          <p style="line-height: 1.6;">${escapeHtml(fields.message).replace(/\n/g, "<br>")}</p>
+        </div>`,
     });
-
-    if (error) {
-      console.error('Resend error:', error);
-      return NextResponse.json(
-        { error: 'Failed to send email' },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json(
-      { message: 'Email sent successfully', data },
-      { status: 200 }
-    );
-
+    if (error) throw error;
+    return NextResponse.json({ message: "Email sent successfully" });
   } catch (error) {
-    console.error('Error sending email:', error);
-    return NextResponse.json(
-      { error: 'Failed to send email' },
-      { status: 500 }
-    );
+    console.error("Error sending email:", error);
+    return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
   }
 }
